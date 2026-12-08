@@ -11,22 +11,22 @@
     "og": "node scripts/og-image.mjs"
   },
   "dependencies": {
-    "hono": "^4.12.14",
-    "marked": "^18.1.0",
-    "react": "~19.3.0",
-    "react-dom": "~19.3.0",
-    "react-server-dom-webpack": "~19.3.0",
-    "shiki": "^4.5.0",
-    "waku": "1.0.0-rc.3"
+    "hono": "^4.13.24",
+    "marked": "^18.4.1",
+    "react": "~19.3.1",
+    "react-dom": "~19.3.1",
+    "react-server-dom-webpack": "~19.3.1",
+    "shiki": "^4.6.1",
+    "waku": "1.0.0-rc.6"
   },
   "devDependencies": {
-    "@rolldown/plugin-babel": "^0.2.4",
-    "@tailwindcss/vite": "4.3.3",
-    "@types/react": "^19.3.0",
+    "@rolldown/plugin-babel": "^0.3.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.0.1",
+    "@vitejs/plugin-react": "^6.3.1",
     "babel-plugin-react-compiler": "^1.0.0",
-    "tailwindcss": "^4.3.3",
-    "typescript": "^6.0.3"
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2"
   }
 }

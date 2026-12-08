@@ -34,44 +34,44 @@ type Dep struct {
 
 var (
 	Firecracker = Dep{
-		Name: "firecracker", Version: "v1.17.0",
+		Name: "firecracker", Version: "v1.18.0",
 		URL: map[string]string{
-			"amd64": "https://github.com/firecracker-microvm/firecracker/releases/download/v1.17.0/firecracker-v1.17.0-x86_64.tgz",
-			"arm64": "https://github.com/firecracker-microvm/firecracker/releases/download/v1.17.0/firecracker-v1.17.0-aarch64.tgz",
+			"amd64": "https://github.com/firecracker-microvm/firecracker/releases/download/v1.18.0/firecracker-v1.18.0-x86_64.tgz",
+			"arm64": "https://github.com/firecracker-microvm/firecracker/releases/download/v1.18.0/firecracker-v1.18.0-aarch64.tgz",
 		},
 		SHA256: map[string]string{
-			"amd64": "06094a1108ae9e82aa4c23a775aa92758f53f1175d422270d9d6162cb9ade558",
-			"arm64": "e351ebe4f7a16b5873bbd51005d2e6767103cff4d5ebc829df2d3f95a93e2256",
+			"amd64": "1ac8eec866dd5eea14efecf6323e22b23eea24054545338a5b34bc5bca6623cd",
+			"arm64": "2a6130ff0338901ff9d7fbd73ce046c6b1c6123889dc84a34d678aa53bd0c0c2",
 		},
 		Files: map[string]string{
-			"release-v1.17.0-{fcarch}/firecracker-v1.17.0-{fcarch}": "firecracker",
-			"release-v1.17.0-{fcarch}/jailer-v1.17.0-{fcarch}":      "jailer",
+			"release-v1.18.0-{fcarch}/firecracker-v1.18.0-{fcarch}": "firecracker",
+			"release-v1.18.0-{fcarch}/jailer-v1.18.0-{fcarch}":      "jailer",
 		},
 	}
 
 	// Kernel is Firecracker's CI guest kernel: virtio, ext4, overlayfs,
 	// vsock and kernel IP autoconfiguration are built in.
 	Kernel = Dep{
-		Name: "vmlinux", Version: "6.1.155",
+		Name: "vmlinux", Version: "6.1.188",
 		URL: map[string]string{
-			"amd64": "https://s3.amazonaws.com/spec.ccfc.min/firecracker-ci/v1.15/x86_64/vmlinux-6.1.155",
-			"arm64": "https://s3.amazonaws.com/spec.ccfc.min/firecracker-ci/v1.15/aarch64/vmlinux-6.1.155",
+			"amd64": "https://s3.amazonaws.com/spec.ccfc.min/firecracker-ci/20261202-5d68cf7f7993-0/x86_64/vmlinux-6.1.188",
+			"arm64": "https://s3.amazonaws.com/spec.ccfc.min/firecracker-ci/20261202-5d68cf7f7993-0/aarch64/vmlinux-6.1.188",
 		},
 		SHA256: map[string]string{
-			"amd64": "e20e46d0c36c55c0d1014eb20576171b3f3d922260d9f792017aeff53af3d4f2",
-			"arm64": "e3544b10603acbf3db492cb52e000d22ba202cb4b63b9add027565683e11c591",
+			"amd64": "ac04d058115f86026dc74018f3c9593eb05a0344f5c25c88e445b2e72b937832",
+			"arm64": "eb3a7c2bc18202f5e486c2536d941ef4a76569a31a00d1e35713f6dc5dd6174e",
 		},
 	}
 
 	BuildKit = Dep{
-		Name: "buildkit", Version: "v0.33.1",
+		Name: "buildkit", Version: "v0.35.1",
 		URL: map[string]string{
-			"amd64": "https://github.com/moby/buildkit/releases/download/v0.33.1/buildkit-v0.33.1.linux-amd64.tar.gz",
-			"arm64": "https://github.com/moby/buildkit/releases/download/v0.33.1/buildkit-v0.33.1.linux-arm64.tar.gz",
+			"amd64": "https://github.com/moby/buildkit/releases/download/v0.35.1/buildkit-v0.35.1.linux-amd64.tar.gz",
+			"arm64": "https://github.com/moby/buildkit/releases/download/v0.35.1/buildkit-v0.35.1.linux-arm64.tar.gz",
 		},
 		SHA256: map[string]string{
-			"amd64": "4e044bcd62a0c0bbe6a8c94d73989de2bfe4c04dbc0f9d6021cf96b72cd1d965",
-			"arm64": "4e1ba91f139761f249a1fa6c71e632dfdbdafeda416176ecadefbb95225e56c4",
+			"amd64": "b248c2b91698aafef11818fe8b681dc5e341581f7d5676709ff45ca1f29b0408",
+			"arm64": "46c7d1799250bd8b31266ed718715ab9d3464bad0455d5bfbe48e2eeb92ca965",
 		},
 		Files: map[string]string{
 			"bin/buildkitd":     "buildkitd",

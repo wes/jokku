@@ -36,8 +36,9 @@ const (
 	// "jokku setup" compares it to the running one. 2: the jokku_auth and
 	// jokku_strip_identity handlers, which configs from now on use. 3: the
 	// jokku_wake handler and jokku upstreams, for apps that sleep. 4: the
-	// layer4 app, for streams. 5: the jokku_firewall handler.
-	Version = "5"
+	// layer4 app, for streams. 5: the jokku_firewall handler. 6: API
+	// tokens in jokku_auth (http-auth:token).
+	Version = "6"
 )
 
 // Route sends requests for Hosts to Upstreams (IP:port of healthy web

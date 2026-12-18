@@ -67,6 +67,7 @@ several namespaces. In Jokku it is one command, `builder:dockerfile`,
 | `http-auth:enable <app> [<user>...] [--password]`, `http-auth:disable`, `http-auth:set-password`, `http-auth:report` | ✅ a login page instead of basic auth; users can have authenticator codes |
 | `http-auth:add-allowed-ip`, `http-auth:remove-allowed-ip`, `http-auth:add-bypass-path`, `http-auth:remove-bypass-path` | ✅ |
 | `http-auth:share <app> [--expires 24h] [--note]`, `http-auth:shares`, `http-auth:unshare` (links that let their holder in until they expire) | ➕ ✅ |
+| `http-auth:token <app> <user> [--expires] [--note]`, `http-auth:tokens`, `http-auth:untoken` (API tokens, sent as `Authorization: Bearer`, for clients that can't log in with a form, like an MCP agent) | ➕ ✅ |
 | `http-auth:users:add <name> [--totp]`, `http-auth:users:list`, `http-auth:users:passwd`, `http-auth:users:totp [--off]`, `http-auth:users:remove`, `http-auth:set --global` (`login-domain`, `session-days`) | ➕ ✅ |
 | `firewall:report`, `firewall:unban <ip>`, `firewall:add-allowed-ip`, `firewall:remove-allowed-ip`, `firewall:enable`/`firewall:disable` (`<app>` or `--global`), `firewall:set` (`not-found`, `window`, `ban`, `rate`, `burst`): bans addresses that scan for weaknesses and slows floods, on by default | ➕ ✅ |
 | `nginx:*` | ✖ Caddy replaces nginx |

@@ -95,3 +95,17 @@ func (c *Client) CreateAuthShare(ctx context.Context, app string, req types.Crea
 func (c *Client) DeleteAuthShare(ctx context.Context, app, id string) error {
 	return c.call(ctx, http.MethodDelete, appPath(app, "auth/shares/"+url.PathEscape(id)), nil, nil)
 }
+
+func (c *Client) AuthTokens(ctx context.Context, app string) ([]types.AuthToken, error) {
+	var out []types.AuthToken
+	return out, c.call(ctx, http.MethodGet, appPath(app, "auth/tokens"), nil, &out)
+}
+
+func (c *Client) CreateAuthToken(ctx context.Context, app string, req types.CreateTokenRequest) (*types.AuthToken, error) {
+	var t types.AuthToken
+	return &t, c.call(ctx, http.MethodPost, appPath(app, "auth/tokens"), req, &t)
+}
+
+func (c *Client) DeleteAuthToken(ctx context.Context, app, id string) error {
+	return c.call(ctx, http.MethodDelete, appPath(app, "auth/tokens/"+url.PathEscape(id)), nil, nil)
+}

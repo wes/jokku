@@ -364,6 +364,7 @@ type RouteAuth struct {
 	AllowIPs     []string     `json:"allow_ips,omitempty"`     // CIDRs that skip the login
 	BypassPaths  []string     `json:"bypass_paths,omitempty"`  // paths that skip it: exact, or a prefix ending in *
 	Shares       []ProxyShare `json:"shares,omitempty"`
+	Tokens       []ProxyToken `json:"tokens,omitempty"`
 }
 
 // ProxyShare is a link that lets anyone holding it in, until it expires.
@@ -371,6 +372,16 @@ type ProxyShare struct {
 	ID        string    `json:"id"`
 	TokenHash string    `json:"token_hash"` // hex SHA-256 of the token in the link
 	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// ProxyToken is an API token (http-auth:token): its holder is let into the
+// app as User by sending "Authorization: Bearer <token>", for clients that
+// can't log in with a form and a cookie (an MCP agent, a script).
+type ProxyToken struct {
+	ID        string    `json:"id"`
+	User      string    `json:"user"`
+	TokenHash string    `json:"token_hash"`           // hex SHA-256 of the token
+	ExpiresAt time.Time `json:"expires_at,omitempty"` // zero: until revoked
 }
 
 // Login modes.

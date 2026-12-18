@@ -392,4 +392,18 @@ CREATE TABLE auth_shares (
 	`
 ALTER TABLE apps ADD COLUMN asleep_at INTEGER NOT NULL DEFAULT 0;
 `,
+
+	// 13: API tokens (http-auth:token): each lets a client holding it into
+	// one app as a user, sent as "Authorization: Bearer <token>"
+	`
+CREATE TABLE auth_tokens (
+	id         TEXT    PRIMARY KEY,
+	app_id     INTEGER NOT NULL REFERENCES apps (id) ON DELETE CASCADE,
+	user_name  TEXT    NOT NULL,
+	token_hash TEXT    NOT NULL UNIQUE,
+	note       TEXT    NOT NULL DEFAULT '',
+	expires_at INTEGER NOT NULL DEFAULT 0,
+	created_at INTEGER NOT NULL
+);
+`,
 }

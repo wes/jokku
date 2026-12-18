@@ -82,6 +82,7 @@ type AuthSettings struct {
 	AllowIPs    []string `json:"allow_ips,omitempty"`
 	BypassPaths []string `json:"bypass_paths,omitempty"`
 	Shares      int      `json:"shares,omitempty"`
+	Tokens      int      `json:"tokens,omitempty"`
 	// Global settings.
 	LoginDomain string `json:"login_domain,omitempty"`
 	SessionDays int    `json:"session_days,omitempty"`
@@ -133,6 +134,26 @@ type AuthShare struct {
 
 type CreateShareRequest struct {
 	TTLSeconds int    `json:"ttl_seconds"`
+	Note       string `json:"note,omitempty"`
+}
+
+// AuthToken is an API token: its holder is let into one app as a user by
+// sending "Authorization: Bearer <token>", for clients that can't log in
+// with a form and a cookie (an MCP agent, a script).
+type AuthToken struct {
+	ID        string     `json:"id"`
+	App       string     `json:"app"`
+	User      string     `json:"user"`
+	Note      string     `json:"note,omitempty"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"` // nil: until revoked
+	CreatedAt time.Time  `json:"created_at"`
+	// Token is the token itself, returned only when it is created.
+	Token string `json:"token,omitempty"`
+}
+
+type CreateTokenRequest struct {
+	User       string `json:"user"`
+	TTLSeconds int    `json:"ttl_seconds,omitempty"` // 0: until revoked
 	Note       string `json:"note,omitempty"`
 }
 

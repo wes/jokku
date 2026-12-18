@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -64,6 +65,11 @@ func (s *Server) authSettings(ctx context.Context, app string) (*types.AuthSetti
 		return nil, err
 	}
 	st.Shares = len(shares)
+	tokens, err := s.Store.AuthTokens(ctx, app)
+	if err != nil {
+		return nil, err
+	}
+	st.Tokens = len(tokens)
 	return st, nil
 }
 
@@ -426,6 +432,91 @@ func (s *Server) appURL(ctx context.Context, app string) (string, error) {
 
 func (s *Server) deleteAuthShare(w http.ResponseWriter, r *http.Request) {
 	if err := s.Store.DeleteAuthShare(r.Context(), r.PathValue("app"), r.PathValue("id")); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.Cluster.Changed()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// API tokens
+
+func (s *Server) listAuthTokens(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	app := r.PathValue("app")
+	if _, err := s.Store.App(ctx, app); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	tokens, err := s.Store.AuthTokens(ctx, app)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	out := []types.AuthToken{}
+	for _, tk := range tokens {
+		out = append(out, authToken(tk))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func authToken(tk store.AuthToken) types.AuthToken {
+	t := types.AuthToken{ID: tk.ID, App: tk.App, User: tk.User, Note: tk.Note, CreatedAt: tk.CreatedAt}
+	if !tk.ExpiresAt.IsZero() {
+		e := tk.ExpiresAt
+		t.ExpiresAt = &e
+	}
+	return t
+}
+
+func (s *Server) createAuthToken(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	app := r.PathValue("app")
+	var req types.CreateTokenRequest
+	if err := decode(r, &req); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if req.TTLSeconds < 0 {
+		s.fail(w, r, badRequest("A token lasts a positive while, or forever without --expires"))
+		return
+	}
+	st, err := s.authSettings(ctx, app)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if st.Mode != types.AuthUsers {
+		s.fail(w, r, badRequest("A token enters as a user, so %s needs a users login: jokku http-auth:enable %s", app, app))
+		return
+	}
+	if _, err := s.Store.AuthUser(ctx, req.User); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if len(st.Users) > 0 && !slices.Contains(st.Users, req.User) {
+		s.fail(w, r, badRequest("%s may not enter %s; let them in with jokku http-auth:enable %s %s", req.User, app, app, strings.Join(append(st.Users, req.User), " ")))
+		return
+	}
+	idb := make([]byte, 4)
+	rand.Read(idb)
+	token := httpauth.Token()
+	tk := &store.AuthToken{ID: hex.EncodeToString(idb), App: app, User: req.User, TokenHash: httpauth.HashToken(token), Note: req.Note}
+	if req.TTLSeconds > 0 {
+		tk.ExpiresAt = time.Now().Add(time.Duration(req.TTLSeconds) * time.Second).UTC().Truncate(time.Second)
+	}
+	if err := s.Store.CreateAuthToken(ctx, tk); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.Cluster.Changed()
+	out := authToken(*tk)
+	out.Token = token
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (s *Server) deleteAuthToken(w http.ResponseWriter, r *http.Request) {
+	if err := s.Store.DeleteAuthToken(r.Context(), r.PathValue("app"), r.PathValue("id")); err != nil {
 		s.fail(w, r, err)
 		return
 	}

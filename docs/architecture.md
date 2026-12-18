@@ -435,8 +435,11 @@ leaves out a target route that would capture its own tunnel's packets.
 module, `jokku_auth`, placed before `reverse_proxy` on routes with a login.
 Its config carries everything it checks: the app's mode (one shared
 password, or the cluster's users, allowed all or by name), allowed CIDRs,
-bypass paths, share links (token hashes and expiries), the users' bcrypt
-hashes and TOTP secrets, and the session key. Sessions are HMAC-signed
+bypass paths, share links and API tokens (token hashes and expiries), the
+users' bcrypt hashes and TOTP secrets, and the session key. An API token
+(`http-auth:token`) enters as its user without a cookie, sent as
+`Authorization: Bearer`, for clients that can't log in with a form, like
+an MCP agent; guesses are slowed like the login form's. Sessions are HMAC-signed
 cookies bound to the host and to a fingerprint of the credential they were
 made with, so a changed password, a removed user or a revoked link ends them
 at once, and any ingress node, an edge included, checks them on its own.

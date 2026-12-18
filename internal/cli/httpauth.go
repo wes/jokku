@@ -42,6 +42,13 @@ var httpAuthCommands = []*Command{
 	}, Run: httpAuthShare},
 	{Name: "http-auth:shares", Help: "List an app's share links", App: NeedsApp, Run: httpAuthShares},
 	{Name: "http-auth:unshare", Help: "Revoke a share link", App: NeedsApp, Args: "<id>", MinArgs: 1, Run: httpAuthUnshare},
+	{Name: "http-auth:token", Help: "Make an API token that lets its holder into an app as a user (sent as \"Authorization: Bearer <token>\"), for clients that can't log in with a form, like an MCP agent",
+		App: NeedsApp, Args: "<user>", MinArgs: 1, MaxArgs: 1, Flags: []Flag{
+			{Name: "expires", Value: "DURATION", Help: "How long it works (default: until revoked; e.g. 24h, 90d)"},
+			{Name: "note", Value: "TEXT", Help: "A note to remember what it's for"},
+		}, Run: httpAuthToken},
+	{Name: "http-auth:tokens", Help: "List an app's API tokens", App: NeedsApp, Run: httpAuthTokens},
+	{Name: "http-auth:untoken", Help: "Revoke an API token", App: NeedsApp, Args: "<id>", MinArgs: 1, Run: httpAuthUntoken},
 	{Name: "http-auth:users:add", Help: "Add a user who can log in to apps", Args: "<name>", MinArgs: 1, Flags: []Flag{
 		{Name: "totp", Help: "Also ask for a code from an authenticator app"},
 	}, Run: httpAuthUsersAdd},
@@ -210,6 +217,7 @@ func httpAuthReport(c *Context) error {
 		{"http-auth-allowed-ips", "Allowed IPs", orNone(st.AllowIPs)},
 		{"http-auth-bypass-paths", "Bypass paths", orNone(st.BypassPaths)},
 		{"http-auth-shares", "Share links", strconv.Itoa(st.Shares)},
+		{"http-auth-tokens", "API tokens", strconv.Itoa(st.Tokens)},
 	})
 }
 
@@ -270,6 +278,57 @@ func httpAuthUnshare(c *Context) error {
 		return err
 	}
 	c.Step("Revoked share link %s of %s", c.Args[0], c.App)
+	return nil
+}
+
+func httpAuthToken(c *Context) error {
+	req := types.CreateTokenRequest{User: c.Args[0], Note: c.String("note")}
+	if c.Bool("expires") {
+		d, err := parseLongDuration(c.String("expires"))
+		if err != nil {
+			return usageErr("Invalid --expires %q, expected e.g. 30m, 24h or 90d", c.String("expires"))
+		}
+		req.TTLSeconds = int(d.Seconds())
+	}
+	tk, err := c.API.CreateAuthToken(c, c.App, req)
+	if err != nil {
+		return err
+	}
+	until := "until you revoke it with: jokku http-auth:untoken " + c.App + " " + tk.ID
+	if tk.ExpiresAt != nil {
+		until = "until " + tk.ExpiresAt.Local().Format("Jan 2 15:04 MST") + " (revoke it with: jokku http-auth:untoken " + c.App + " " + tk.ID + ")"
+	}
+	c.Header("Anyone sending this as \"Authorization: Bearer <token>\" can use %s as %s, %s. It is shown only once:", c.App, tk.User, until)
+	fmt.Fprintln(c.Stdout, tk.Token)
+	return nil
+}
+
+func httpAuthTokens(c *Context) error {
+	list, err := c.API.AuthTokens(c, c.App)
+	if err != nil {
+		return err
+	}
+	if len(list) == 0 {
+		fmt.Fprintf(c.Stdout, "%s has no API tokens. Make one with: jokku http-auth:token %s <user>\n", c.App, c.App)
+		return nil
+	}
+	tw := tabwriter.NewWriter(c.Stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(tw, "ID\tUSER\tEXPIRES\tCREATED\tNOTE")
+	for _, tk := range list {
+		expires := "never"
+		if tk.ExpiresAt != nil {
+			expires = tk.ExpiresAt.Local().Format("2006-01-02 15:04")
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", tk.ID, tk.User, expires, ago(tk.CreatedAt), tk.Note)
+	}
+	return tw.Flush()
+}
+
+func httpAuthUntoken(c *Context) error {
+	if err := c.API.DeleteAuthToken(c, c.App, c.Args[0]); err != nil {
+		return err
+	}
+	c.Step("Revoked API token %s of %s; whoever held it is out", c.Args[0], c.App)
 	return nil
 }
 

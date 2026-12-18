@@ -319,6 +319,58 @@ func TestShareLinks(t *testing.T) {
 	}
 }
 
+func TestAPITokens(t *testing.T) {
+	// A backend that shows who the proxy says the user is, and whether the
+	// matched token's Authorization header was kept from it.
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, "user="+r.Header.Get("X-Jokku-User")+" auth="+r.Header.Get("Authorization"))
+	}))
+	t.Cleanup(backend.Close)
+	app := strings.TrimPrefix(backend.URL, "http://")
+	wes := types.ProxyUser{Name: "wes", PasswordHash: hash(t, "correct horse")}
+	tokens := []types.ProxyToken{
+		{ID: "aaaa", User: "wes", TokenHash: httpauth.HashToken("live-token")},
+		{ID: "bbbb", User: "wes", TokenHash: httpauth.HashToken("old-token"), ExpiresAt: time.Now().Add(-time.Minute)},
+		{ID: "cccc", User: "gone", TokenHash: httpauth.HashToken("orphan-token")},
+	}
+	route := Route{App: "web", Hosts: []string{"web.localhost"}, Upstreams: []string{app},
+		Auth: &types.RouteAuth{Mode: types.AuthUsers, Tokens: tokens}}
+	barred := Route{App: "two", Hosts: []string{"two.localhost"}, Upstreams: []string{app},
+		Auth: &types.RouteAuth{Mode: types.AuthUsers, Users: []string{"other"}, Tokens: []types.ProxyToken{tokens[0]}}}
+	s := Settings{Auth: authSettings(wes), Routes: []Route{route, barred}}
+	port, load := startProxy(t, s)
+	b := newBrowser(t, port)
+
+	if code, body, _ := b.get("http://web.localhost/", "Authorization", "Bearer live-token"); code != 200 || body != "user=wes auth=" {
+		t.Errorf("a live token: %d %q, want 200 \"user=wes auth=\"", code, body)
+	}
+	for name, token := range map[string]string{"an expired token": "old-token", "a removed user's token": "orphan-token", "a made-up token": "made-up"} {
+		if code, _, _ := b.get("http://web.localhost/", "Authorization", "Bearer "+token); code != 302 {
+			t.Errorf("%s: %d, want 302", name, code)
+		}
+	}
+	if code, _, _ := b.get("http://two.localhost/", "Authorization", "Bearer live-token"); code != 302 {
+		t.Errorf("a token of a user the app bars: %d, want 302", code)
+	}
+	// Revoking the token (it leaves the settings) shuts it out.
+	route.Auth = &types.RouteAuth{Mode: types.AuthUsers}
+	s.Routes = []Route{route, barred}
+	load(s)
+	if code, _, _ := b.get("http://web.localhost/", "Authorization", "Bearer live-token"); code != 302 {
+		t.Errorf("a revoked token still works: %d", code)
+	}
+	// Guessing is rate-limited: past the limit, even the right token waits.
+	s.Routes = []Route{{App: "web", Hosts: []string{"web.localhost"}, Upstreams: []string{app},
+		Auth: &types.RouteAuth{Mode: types.AuthUsers, Tokens: tokens}}, barred}
+	load(s)
+	for i := 0; i < 12; i++ {
+		b.get("http://web.localhost/", "Authorization", "Bearer guess-"+strconv.Itoa(i))
+	}
+	if code, _, _ := b.get("http://web.localhost/", "Authorization", "Bearer live-token"); code != 302 {
+		t.Errorf("a token got in past the rate limit: %d, want 302", code)
+	}
+}
+
 // TestLoginDomain logs in once on the login domain, for two apps.
 func TestLoginDomain(t *testing.T) {
 	app := echo(t)

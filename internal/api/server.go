@@ -177,6 +177,9 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/apps/{app}/auth/shares", s.listAuthShares)
 	m.HandleFunc("POST /v1/apps/{app}/auth/shares", s.createAuthShare)
 	m.HandleFunc("DELETE /v1/apps/{app}/auth/shares/{id}", s.deleteAuthShare)
+	m.HandleFunc("GET /v1/apps/{app}/auth/tokens", s.listAuthTokens)
+	m.HandleFunc("POST /v1/apps/{app}/auth/tokens", s.createAuthToken)
+	m.HandleFunc("DELETE /v1/apps/{app}/auth/tokens/{id}", s.deleteAuthToken)
 
 	m.HandleFunc("GET /v1/edges", s.listEdges)
 	m.HandleFunc("POST /v1/edges", s.createEdge)

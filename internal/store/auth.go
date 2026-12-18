@@ -88,7 +88,8 @@ func (s *Store) DeleteAuthUser(ctx context.Context, name string) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return &NotFoundError{What: "User " + name}
 	}
-	return nil
+	_, err = s.db.ExecContext(ctx, "DELETE FROM auth_tokens WHERE user_name = ?", name)
+	return err
 }
 
 // AuthShare is a link into one app for anyone holding it, until it expires.
@@ -159,6 +160,86 @@ func (s *Store) DeleteAuthShare(ctx context.Context, app, id string) error {
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return &NotFoundError{What: "Share " + id + " of " + app}
+	}
+	return nil
+}
+
+// AuthToken lets a client holding it into one app as a user, sent as
+// "Authorization: Bearer <token>". Only the token's hash is kept.
+type AuthToken struct {
+	ID        string
+	App       string
+	User      string
+	TokenHash string
+	Note      string
+	ExpiresAt time.Time // zero: until revoked
+	CreatedAt time.Time
+}
+
+// CreateAuthToken adds a token, and forgets those that expired.
+func (s *Store) CreateAuthToken(ctx context.Context, tk *AuthToken) error {
+	id, err := appID(ctx, s.db, tk.App)
+	if err != nil {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, "DELETE FROM auth_tokens WHERE expires_at > 0 AND expires_at <= ?", unix(s.now())); err != nil {
+		return err
+	}
+	var expires int64
+	if !tk.ExpiresAt.IsZero() {
+		expires = unix(tk.ExpiresAt)
+	}
+	tk.CreatedAt = s.now().UTC().Truncate(time.Second)
+	_, err = s.db.ExecContext(ctx, "INSERT INTO auth_tokens (id, app_id, user_name, token_hash, note, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		tk.ID, id, tk.User, tk.TokenHash, tk.Note, expires, unix(tk.CreatedAt))
+	if isUniqueViolation(err) {
+		return &ExistsError{What: "Token " + tk.ID}
+	}
+	return err
+}
+
+// AuthTokens lists the tokens into app ("" for every app's) that haven't
+// expired.
+func (s *Store) AuthTokens(ctx context.Context, app string) ([]AuthToken, error) {
+	q := "SELECT t.id, a.name, t.user_name, t.token_hash, t.note, t.expires_at, t.created_at FROM auth_tokens t JOIN apps a ON a.id = t.app_id WHERE (t.expires_at = 0 OR t.expires_at > ?)"
+	args := []any{unix(s.now())}
+	if app != "" {
+		q += " AND a.name = ?"
+		args = append(args, app)
+	}
+	rows, err := s.db.QueryContext(ctx, q+" ORDER BY t.created_at, t.id", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []AuthToken
+	for rows.Next() {
+		var tk AuthToken
+		var expires, created int64
+		if err := rows.Scan(&tk.ID, &tk.App, &tk.User, &tk.TokenHash, &tk.Note, &expires, &created); err != nil {
+			return nil, err
+		}
+		if expires != 0 {
+			tk.ExpiresAt = fromUnix(expires)
+		}
+		tk.CreatedAt = fromUnix(created)
+		out = append(out, tk)
+	}
+	return out, rows.Err()
+}
+
+// DeleteAuthToken revokes one of app's tokens.
+func (s *Store) DeleteAuthToken(ctx context.Context, app, id string) error {
+	appID, err := appID(ctx, s.db, app)
+	if err != nil {
+		return err
+	}
+	res, err := s.db.ExecContext(ctx, "DELETE FROM auth_tokens WHERE app_id = ? AND id = ?", appID, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return &NotFoundError{What: "Token " + id + " of " + app}
 	}
 	return nil
 }

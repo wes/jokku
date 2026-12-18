@@ -123,6 +123,12 @@ func (h *AuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request, next cad
 		stripCookie(r, sessionCookie)
 		return next.ServeHTTP(w, r)
 	}
+	if user, ok := h.token(r); ok {
+		r.Header.Set(userHeader, user)
+		r.Header.Del("Authorization") // the token is the proxy's, not the app's
+		stripCookie(r, sessionCookie)
+		return next.ServeHTTP(w, r)
+	}
 	if s, ok := h.session(r); ok {
 		if s.Kind == httpauth.KindUser {
 			r.Header.Set(userHeader, s.Name)
@@ -187,6 +193,34 @@ func (h *AuthHandler) bypassed(u *url.URL) bool {
 		}
 	}
 	return false
+}
+
+// token says whether this request carries a live API token of the app
+// (http-auth:token, "Authorization: Bearer <token>") and whose name it
+// enters as. Like the login form, guesses are slowed per client and per
+// app; one that matched but whose user was removed or barred falls
+// through to the login, without counting as a guess.
+func (h *AuthHandler) token(r *http.Request) (string, bool) {
+	if len(h.Auth.Tokens) == 0 {
+		return "", false
+	}
+	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return "", false
+	}
+	keys := []string{clientKey(r), appKey(h.App)}
+	if limits.wait(keys...) > 0 {
+		return "", false
+	}
+	hash := httpauth.HashToken(strings.TrimSpace(raw))
+	for _, tk := range h.Auth.Tokens {
+		if tk.TokenHash == hash && (tk.ExpiresAt.IsZero() || time.Now().Before(tk.ExpiresAt)) {
+			_, exists := h.users[tk.User]
+			return tk.User, exists && h.mayEnter(tk.User)
+		}
+	}
+	limits.failed(keys...)
+	return "", false
 }
 
 // session returns the valid session this request carries, if any. It is

@@ -55,6 +55,7 @@ func (c *Controller) RotateAuthKey(ctx context.Context) error {
 func (c *Controller) authState(ctx context.Context, apps []types.App) (*types.ProxyAuth, map[string]*types.RouteAuth, error) {
 	routes := map[string]*types.RouteAuth{}
 	var shares map[string][]types.ProxyShare
+	var tokens map[string][]types.ProxyToken
 	for _, a := range apps {
 		p, err := c.Store.Properties(ctx, a.Name, AuthPlugin)
 		if err != nil {
@@ -71,10 +72,13 @@ func (c *Controller) authState(ctx context.Context, apps []types.App) (*types.Pr
 			if shares, err = c.shares(ctx); err != nil {
 				return nil, nil, err
 			}
+			if tokens, err = c.tokens(ctx); err != nil {
+				return nil, nil, err
+			}
 		}
 		routes[a.Name] = &types.RouteAuth{
 			Mode: mode, PasswordHash: p["password-hash"], Users: SplitList(p["users"]),
-			AllowIPs: SplitList(p["allowed-ips"]), BypassPaths: SplitList(p["bypass-paths"]), Shares: shares[a.Name],
+			AllowIPs: SplitList(p["allowed-ips"]), BypassPaths: SplitList(p["bypass-paths"]), Shares: shares[a.Name], Tokens: tokens[a.Name],
 		}
 	}
 	global, err := c.Store.Properties(ctx, "", AuthPlugin)
@@ -113,6 +117,18 @@ func (c *Controller) shares(ctx context.Context) (map[string][]types.ProxyShare,
 	out := map[string][]types.ProxyShare{}
 	for _, sh := range all {
 		out[sh.App] = append(out[sh.App], types.ProxyShare{ID: sh.ID, TokenHash: sh.TokenHash, ExpiresAt: sh.ExpiresAt})
+	}
+	return out, nil
+}
+
+func (c *Controller) tokens(ctx context.Context) (map[string][]types.ProxyToken, error) {
+	all, err := c.Store.AuthTokens(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]types.ProxyToken{}
+	for _, tk := range all {
+		out[tk.App] = append(out[tk.App], types.ProxyToken{ID: tk.ID, User: tk.User, TokenHash: tk.TokenHash, ExpiresAt: tk.ExpiresAt})
 	}
 	return out, nil
 }

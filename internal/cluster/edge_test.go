@@ -381,9 +381,20 @@ func TestLoginsReachEveryProxy(t *testing.T) {
 	if !strings.HasPrefix(sh.URL, "http://web.example.test/.jokku/share/") {
 		t.Errorf("share link %s", sh.URL)
 	}
+	if _, err := h.client.CreateAuthToken(ctx, "web", types.CreateTokenRequest{User: "sam"}); err == nil {
+		t.Error("a token for a user that doesn't exist")
+	}
+	tk, err := h.client.CreateAuthToken(ctx, "web", types.CreateTokenRequest{User: "wes", Note: "the agent"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tk.Token == "" || tk.ExpiresAt != nil || tk.User != "wes" {
+		t.Errorf("new token: %+v", tk)
+	}
 	eventually(t, 3*time.Second, "the edge has the users login", func() error {
 		ra, pa := route()
 		if ra == nil || ra.Mode != types.AuthUsers || !slices.Equal(ra.Users, users) || len(ra.Shares) != 1 ||
+			len(ra.Tokens) != 1 || ra.Tokens[0].User != "wes" || !ra.Tokens[0].ExpiresAt.IsZero() ||
 			!slices.Equal(ra.AllowIPs, []string{"192.168.1.0/24", "10.0.0.7/32"}) || !slices.Equal(ra.BypassPaths, []string{"/api/webhook/*"}) {
 			return fmt.Errorf("route %+v", ra)
 		}
@@ -406,9 +417,12 @@ func TestLoginsReachEveryProxy(t *testing.T) {
 	if err := h.client.DeleteAuthShare(ctx, "web", sh.ID); err != nil {
 		t.Fatal(err)
 	}
+	if err := h.client.DeleteAuthToken(ctx, "web", tk.ID); err != nil {
+		t.Fatal(err)
+	}
 	eventually(t, 3*time.Second, "settings and revocations reach the edge", func() error {
 		ra, pa := route()
-		if pa == nil || pa.LoginDomain != "auth.example.test" || pa.SessionDays != 7 || ra == nil || len(ra.Shares) != 0 {
+		if pa == nil || pa.LoginDomain != "auth.example.test" || pa.SessionDays != 7 || ra == nil || len(ra.Shares) != 0 || len(ra.Tokens) != 0 {
 			return fmt.Errorf("route %+v, settings %+v", ra, pa)
 		}
 		return nil
@@ -416,6 +430,9 @@ func TestLoginsReachEveryProxy(t *testing.T) {
 
 	if _, err := h.client.PatchAuth(ctx, "web", types.AuthPatch{Mode: "off"}); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := h.client.CreateAuthToken(ctx, "web", types.CreateTokenRequest{User: "wes"}); err == nil {
+		t.Error("a token for an app without a users login")
 	}
 	eventually(t, 3*time.Second, "the login is gone", func() error {
 		if ra, _ := route(); ra != nil {
